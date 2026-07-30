@@ -38,6 +38,31 @@ proxy-port -L :6379=192.168.1.10:6379
 
 ## Install
 
+**Homebrew** (macOS and Linux):
+
+```bash
+brew install nuumz/tap/proxy-port
+```
+
+**APT** (Debian / Ubuntu) — trust the signing key once, then install and upgrade
+like any other package:
+
+```bash
+curl -fsSL https://nuumz.github.io/proxy-port/public.key | sudo gpg --dearmor -o /usr/share/keyrings/proxy-port.gpg
+echo "deb [signed-by=/usr/share/keyrings/proxy-port.gpg] https://nuumz.github.io/proxy-port stable main" | sudo tee /etc/apt/sources.list.d/proxy-port.list
+sudo apt-get update
+sudo apt-get install proxy-port
+```
+
+**Other Linux packages** — `.rpm` and `.apk` (amd64 / arm64) ship with every
+release, as does a standalone `.deb` if you would rather not add the repository:
+
+```bash
+sudo rpm  -i  proxy-port_VERSION_linux_amd64.rpm                   # RHEL/Fedora
+sudo apk add --allow-untrusted proxy-port_VERSION_linux_amd64.apk  # Alpine
+sudo dpkg -i  proxy-port_VERSION_linux_amd64.deb                   # Debian/Ubuntu, one-off
+```
+
 **Prebuilt binaries** — Linux / macOS / Windows on amd64 and arm64, attached to
 every [release](https://github.com/nuumz/proxy-port/releases/latest) with a
 `checksums.txt`:
@@ -47,14 +72,6 @@ every [release](https://github.com/nuumz/proxy-port/releases/latest) with a
 curl -fsSLO https://github.com/nuumz/proxy-port/releases/latest/download/proxy-port_VERSION_linux_amd64.tar.gz
 tar xzf proxy-port_VERSION_linux_amd64.tar.gz
 sudo install -m 0755 proxy-port /usr/local/bin/proxy-port
-```
-
-**Linux packages** — `.deb`, `.rpm` and `.apk` (amd64 / arm64) ship with each release:
-
-```bash
-sudo dpkg -i  proxy-port_VERSION_linux_amd64.deb                   # Debian/Ubuntu
-sudo rpm  -i  proxy-port_VERSION_linux_amd64.rpm                   # RHEL/Fedora
-sudo apk add --allow-untrusted proxy-port_VERSION_linux_amd64.apk  # Alpine
 ```
 
 **Go install** — needs a Go 1.25+ toolchain:
@@ -69,10 +86,6 @@ go install github.com/nuumz/proxy-port@latest
 git clone https://github.com/nuumz/proxy-port.git && cd proxy-port
 make build          # CGO_ENABLED=0, stripped static binary
 ```
-
-> Homebrew and an APT repository are implemented in the release pipeline but not
-> yet switched on — they need one-time credentials. See
-> [docs/RELEASING.md](docs/RELEASING.md#enabling-homebrew) to enable them.
 
 ## Quick start
 
