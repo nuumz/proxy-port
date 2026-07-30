@@ -27,7 +27,7 @@ go test ./internal/forward/ -race     # when touching goroutines, locks or atomi
 `-race` is not optional for concurrency changes — the engine's correctness lives
 almost entirely in its concurrency.
 
-CI runs the same checks on every push and pull request — `gofmt`, `go vet`,
+CI runs the same checks on every pull request — `gofmt`, `go vet`,
 build, tests, the race detector, and a cross-compile matrix (linux/darwin/windows
 × amd64/arm64) — plus an **allocation regression check** that fails the build if
 `BenchmarkForwardTCP` or any `BenchmarkPoolPick` case starts allocating. Running
