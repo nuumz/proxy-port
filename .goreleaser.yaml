@@ -135,8 +135,11 @@ release:
   # Tags carrying a prerelease suffix (v1.2.3-rc.1, -beta, ...) are marked as
   # pre-releases; a plain vX.Y.Z is a normal release even while below 1.0.
   prerelease: auto
-  # Replace assets that already exist on the release instead of erroring with
-  # "422 already_exists". Without this, re-running a release for a tag whose
-  # upload partially succeeded (e.g. a later step failed) can never recover —
-  # every retry dies on the first duplicate asset name.
+  # Make re-runs idempotent. When an upload hits "422 already_exists" — which
+  # happens whenever a release is re-run for a tag whose assets already went up
+  # (e.g. a later step failed the first time) — GoReleaser deletes the existing
+  # asset with that name and retries, instead of aborting the whole run.
+  replace_existing_artifacts: true
+  # `mode` governs the release *notes*, not the assets: regenerate them on a
+  # re-run rather than keeping whatever the previous attempt wrote.
   mode: replace
