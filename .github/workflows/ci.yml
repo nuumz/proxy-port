@@ -2,9 +2,12 @@ name: ci
 
 # Gate every push and pull request on the same checks the project asks
 # contributors to run locally: gofmt, vet, tests, and the race detector.
+# Pull requests only: GitHub checks out refs/pull/N/merge, i.e. the PR already
+# merged into the base, so a second run on main after merging would re-test the
+# same tree. (CodeQL still runs on main — its alerts are tracked against the
+# default branch.) A direct push to main bypasses CI; if that ever becomes a
+# habit, add `push: branches: [main]` back.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
