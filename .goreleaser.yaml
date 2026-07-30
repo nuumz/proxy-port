@@ -48,6 +48,54 @@ archives:
       - README.md
       - LICENSE
 
+# Linux system packages (.deb / .rpm / .apk) attached to the GitHub Release.
+# These need no secrets — users download and install with dpkg/rpm/apk. The
+# same .deb files are also consumed by the APT repository workflow.
+nfpms:
+  - id: proxy-port
+    package_name: proxy-port
+    vendor: nuumz
+    homepage: https://github.com/nuumz/proxy-port
+    maintainer: nuumz <khumbal@gmail.com>
+    description: |-
+      Single-binary, high-throughput TCP/UDP port forwarder.
+      Accepts connections locally and relays them to a remote upstream, with
+      load balancing, passive health failover, and SIGHUP hot reload.
+    license: MIT
+    formats:
+      - deb
+      - rpm
+      - apk
+    # Ship the binary at /usr/bin and a starter config example under /usr/share/doc.
+    bindir: /usr/bin
+    contents:
+      - src: README.md
+        dst: /usr/share/doc/proxy-port/README.md
+      - src: LICENSE
+        dst: /usr/share/doc/proxy-port/LICENSE
+
+# Homebrew cask, generated and pushed to a tap repo on each release. (GoReleaser
+# v2 deprecated `brews`/formulae in favour of casks for binary distributions.)
+# Requires the tap repo (github.com/nuumz/homebrew-tap) to exist and a PAT with
+# `repo` scope exposed to the workflow as HOMEBREW_TAP_GITHUB_TOKEN — the default
+# GITHUB_TOKEN cannot push to a *different* repository.
+homebrew_casks:
+  - name: proxy-port
+    repository:
+      owner: nuumz
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/nuumz/proxy-port
+    description: Single-binary, high-throughput TCP/UDP port forwarder
+    # Strip the quarantine attribute so the unsigned binary runs without a
+    # Gatekeeper prompt after `brew install`.
+    hooks:
+      post:
+        install: |
+          if system_command("/usr/bin/xattr", args: ["-h"]).exit_status == 0
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/proxy-port"]
+          end
+
 checksum:
   name_template: "checksums.txt"
 
