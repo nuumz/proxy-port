@@ -132,7 +132,9 @@ changelog:
 
 release:
   draft: false
-  prerelease: auto # v0.x.y / -rc tags are marked pre-release automatically
+  # Tags carrying a prerelease suffix (v1.2.3-rc.1, -beta, ...) are marked as
+  # pre-releases; a plain vX.Y.Z is a normal release even while below 1.0.
+  prerelease: auto
   # Replace assets that already exist on the release instead of erroring with
   # "422 already_exists". Without this, re-running a release for a tag whose
   # upload partially succeeded (e.g. a later step failed) can never recover —
