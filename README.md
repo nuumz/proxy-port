@@ -37,33 +37,23 @@ routing gateway; it just shuttles bytes between two sockets.
 
 ## Install
 
-**Homebrew** (macOS / Linux):
+**Prebuilt binaries** for Linux / macOS / Windows on amd64 and arm64 are attached
+to every [release](https://github.com/nuumz/proxy-port/releases/latest). Each
+archive bundles the README and LICENSE, and `checksums.txt` covers them all.
 
 ```bash
-brew install nuumz/tap/proxy-port
+# example: Linux amd64
+curl -fsSLO https://github.com/nuumz/proxy-port/releases/latest/download/proxy-port_VERSION_linux_amd64.tar.gz
+tar xzf proxy-port_VERSION_linux_amd64.tar.gz
+sudo install -m 0755 proxy-port /usr/local/bin/proxy-port
 ```
 
-**Debian / Ubuntu** (`.deb`) — download from the [latest release](https://github.com/nuumz/proxy-port/releases/latest):
+**Linux packages** — `.deb`, `.rpm` and `.apk` (amd64 / arm64) are attached to
+each release as well. Download the one matching your distro and architecture:
 
 ```bash
-# replace VERSION/ARCH to match the asset you downloaded (amd64 or arm64)
-sudo dpkg -i proxy-port_VERSION_linux_amd64.deb
-```
-
-**APT repository** (`apt install` with upgrades) — trust the signing key once,
-then install:
-
-```bash
-curl -fsSL https://nuumz.github.io/proxy-port/public.key | sudo gpg --dearmor -o /usr/share/keyrings/proxy-port.gpg
-echo "deb [signed-by=/usr/share/keyrings/proxy-port.gpg] https://nuumz.github.io/proxy-port stable main" | sudo tee /etc/apt/sources.list.d/proxy-port.list
-sudo apt-get update
-sudo apt-get install proxy-port
-```
-
-**RHEL / Fedora** (`.rpm`) or **Alpine** (`.apk`) are attached to each release too:
-
-```bash
-sudo rpm -i proxy-port_VERSION_linux_amd64.rpm      # RHEL/Fedora
+sudo dpkg -i  proxy-port_VERSION_linux_amd64.deb                   # Debian/Ubuntu
+sudo rpm  -i  proxy-port_VERSION_linux_amd64.rpm                   # RHEL/Fedora
 sudo apk add --allow-untrusted proxy-port_VERSION_linux_amd64.apk  # Alpine
 ```
 
@@ -73,9 +63,10 @@ sudo apk add --allow-untrusted proxy-port_VERSION_linux_amd64.apk  # Alpine
 go install github.com/nuumz/proxy-port@latest
 ```
 
-**Prebuilt binaries** for Linux/macOS/Windows (amd64/arm64) are on the
-[releases page](https://github.com/nuumz/proxy-port/releases/latest); each
-archive bundles the README and LICENSE, and `checksums.txt` covers them all.
+> **Homebrew and an APT repository are wired up in the release pipeline but not
+> yet enabled** — they need one-time credentials (a tap repo + token, and a GPG
+> signing key + GitHub Pages). See [docs/RELEASING.md](docs/RELEASING.md) for how
+> to turn them on; until then use the binaries or Linux packages above.
 
 ### Build from source
 
@@ -90,6 +81,7 @@ make build
 ```
 proxy-port [-c config.yaml] [-L LISTEN=REMOTE ...] [-v]
 proxy-port init [path]      # write a starter config (the "remembered" config)
+proxy-port version          # print the build version and exit
 ```
 
 Each `-L` is a forwarding rule, `LISTEN=REMOTE`. Repeat `-L` for multiple
@@ -193,8 +185,10 @@ previous config.
 | `-c PATH` | Path to a YAML config file (overrides the search path). |
 | `-L LISTEN=REMOTE` | Forwarding rule. Repeatable. Optional `tcp://` (default) / `udp://` prefix. Appended on top of the config. |
 | `-v` | Verbose: log each connection open and close. |
+| `-version` | Print the build version (also `proxy-port version`) and exit. |
 
-Sub-command: `proxy-port init [path]` writes a starter config.
+Sub-commands: `proxy-port init [path]` writes a starter config;
+`proxy-port version` prints the build version, commit and date.
 
 ## Behaviour notes
 
@@ -221,6 +215,22 @@ Sub-command: `proxy-port init [path]` writes a starter config.
 `make load` runs a concurrent round-trip throughput benchmark through the
 forwarder in front of an in-process echo server.
 
+For tail-latency and GC behaviour there is a closed-loop profile, gated so it
+never runs in the normal suite:
+
+```bash
+PROXY_LAT=1 go test ./internal/forward/ -run TestTCPLatencyProfile -v
+```
+
+It reports p50/p90/p99/p99.9/max round-trip latency alongside GC cycles and
+pause totals.
+
+## Releasing
+
+Pushing a semver tag on `main` publishes a GitHub Release with binaries and
+Linux packages — see [docs/RELEASING.md](docs/RELEASING.md) for the full
+runbook, including how to enable the Homebrew and APT channels.
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
