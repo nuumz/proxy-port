@@ -35,4 +35,11 @@ jobs:
           version: "~> v2"
           args: release --clean
         env:
+          # Creates the release and uploads binaries / .deb / .rpm / .apk.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Pushes the Homebrew formula to nuumz/homebrew-tap. The default
+          # GITHUB_TOKEN cannot push to another repo, so this must be a PAT with
+          # `repo` scope stored as a repository secret. If the secret is unset,
+          # GoReleaser fails the brew step — add it before tagging the next
+          # release (see README "Install").
+          HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}

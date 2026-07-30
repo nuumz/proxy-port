@@ -1,0 +1,165 @@
+name: apt-repo
+
+# Publishes a signed APT repository to GitHub Pages after a release completes,
+# so users can `apt install proxy-port` and get upgrades. It downloads the .deb
+# assets from the just-published GitHub Release, builds a flat apt repo signed
+# with a GPG key, and deploys it to the gh-pages environment.
+#
+# Prerequisites (repository settings):
+#   - Settings > Pages: source = GitHub Actions.
+#   - Secrets: GPG_PRIVATE_KEY (ASCII-armored private key) and, if the key is
+#     protected, GPG_PASSPHRASE. The matching public key is served at
+#     /public.key for users to trust.
+#
+# If GPG_PRIVATE_KEY is not set, the job is skipped (the release itself and the
+# .deb assets are unaffected).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to (re)publish into the APT repo (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: apt-repo
+  cancel-in-progress: false
+
+jobs:
+  build-apt:
+    runs-on: ubuntu-latest
+    # Skip cleanly when no signing key is configured.
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.APT_ENABLED == 'true' }}
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check signing key present
+        id: guard
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "GPG_PRIVATE_KEY secret is not set — skipping APT publish." >&2
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install tooling
+        if: steps.guard.outputs.ok == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev gnupg
+
+      - name: Checkout (for gh CLI context)
+        if: steps.guard.outputs.ok == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download .deb assets from the release
+        if: steps.guard.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p repo/pool/main
+          gh release download "${{ steps.tag.outputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern '*.deb' \
+            --dir repo/pool/main
+          ls -l repo/pool/main
+
+      - name: Import GPG signing key
+        if: steps.guard.outputs.ok == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          KEYID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
+          echo "GPG_KEYID=$KEYID" >> "$GITHUB_ENV"
+          gpg --armor --export "$KEYID" > repo/public.key
+
+      - name: Build flat APT repo (Packages + signed Release)
+        if: steps.guard.outputs.ok == 'true'
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          cd repo
+          # Package index over the pool.
+          dpkg-scanpackages --multiversion pool/main > dists/stable/main/binary-all/Packages 2>/dev/null || true
+          mkdir -p dists/stable/main/binary-amd64 dists/stable/main/binary-arm64
+          dpkg-scanpackages --arch amd64 pool/main > dists/stable/main/binary-amd64/Packages
+          dpkg-scanpackages --arch arm64 pool/main > dists/stable/main/binary-arm64/Packages
+          gzip -kf dists/stable/main/binary-amd64/Packages
+          gzip -kf dists/stable/main/binary-arm64/Packages
+
+          # Release file with checksums over the indices.
+          cd dists/stable
+          cat > Release <<EOF
+          Origin: proxy-port
+          Label: proxy-port
+          Suite: stable
+          Codename: stable
+          Architectures: amd64 arm64
+          Components: main
+          Description: APT repository for proxy-port
+          EOF
+          {
+            echo "MD5Sum:"
+            find main -type f \( -name 'Packages' -o -name 'Packages.gz' \) | while read -r f; do
+              echo " $(md5sum "$f" | cut -d' ' -f1) $(stat -c%s "$f") $f"
+            done
+            echo "SHA256:"
+            find main -type f \( -name 'Packages' -o -name 'Packages.gz' \) | while read -r f; do
+              echo " $(sha256sum "$f" | cut -d' ' -f1) $(stat -c%s "$f") $f"
+            done
+          } >> Release
+
+          # Detached + inline signatures (Release.gpg / InRelease).
+          GPG=(gpg --batch --yes --default-key "$GPG_KEYID")
+          if [ -n "$GPG_PASSPHRASE" ]; then
+            GPG+=(--pinentry-mode loopback --passphrase "$GPG_PASSPHRASE")
+          fi
+          "${GPG[@]}" -abs -o Release.gpg Release
+          "${GPG[@]}" --clearsign -o InRelease Release
+
+      - name: Landing page
+        if: steps.guard.outputs.ok == 'true'
+        run: |
+          cat > repo/index.html <<'EOF'
+          <!doctype html><meta charset=utf-8><title>proxy-port APT repo</title>
+          <h1>proxy-port APT repository</h1>
+          <pre>
+          # Trust the signing key and add the repo:
+          curl -fsSL https://nuumz.github.io/proxy-port/public.key | sudo gpg --dearmor -o /usr/share/keyrings/proxy-port.gpg
+          echo "deb [signed-by=/usr/share/keyrings/proxy-port.gpg] https://nuumz.github.io/proxy-port stable main" | sudo tee /etc/apt/sources.list.d/proxy-port.list
+          sudo apt-get update
+          sudo apt-get install proxy-port
+          </pre>
+          EOF
+
+      - name: Upload Pages artifact
+        if: steps.guard.outputs.ok == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: repo
+
+      - name: Deploy to GitHub Pages
+        if: steps.guard.outputs.ok == 'true'
+        id: deploy
+        uses: actions/deploy-pages@v4

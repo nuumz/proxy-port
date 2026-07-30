@@ -35,7 +35,49 @@ routing gateway; it just shuttles bytes between two sockets.
 - **Hot reload.** Edit the config and `kill -HUP` to add, remove, or change
   rules without dropping in-flight connections.
 
-## Install / Build
+## Install
+
+**Homebrew** (macOS / Linux):
+
+```bash
+brew install nuumz/tap/proxy-port
+```
+
+**Debian / Ubuntu** (`.deb`) — download from the [latest release](https://github.com/nuumz/proxy-port/releases/latest):
+
+```bash
+# replace VERSION/ARCH to match the asset you downloaded (amd64 or arm64)
+sudo dpkg -i proxy-port_VERSION_linux_amd64.deb
+```
+
+**APT repository** (`apt install` with upgrades) — trust the signing key once,
+then install:
+
+```bash
+curl -fsSL https://nuumz.github.io/proxy-port/public.key | sudo gpg --dearmor -o /usr/share/keyrings/proxy-port.gpg
+echo "deb [signed-by=/usr/share/keyrings/proxy-port.gpg] https://nuumz.github.io/proxy-port stable main" | sudo tee /etc/apt/sources.list.d/proxy-port.list
+sudo apt-get update
+sudo apt-get install proxy-port
+```
+
+**RHEL / Fedora** (`.rpm`) or **Alpine** (`.apk`) are attached to each release too:
+
+```bash
+sudo rpm -i proxy-port_VERSION_linux_amd64.rpm      # RHEL/Fedora
+sudo apk add --allow-untrusted proxy-port_VERSION_linux_amd64.apk  # Alpine
+```
+
+**Go install** (needs a Go toolchain):
+
+```bash
+go install github.com/nuumz/proxy-port@latest
+```
+
+**Prebuilt binaries** for Linux/macOS/Windows (amd64/arm64) are on the
+[releases page](https://github.com/nuumz/proxy-port/releases/latest); each
+archive bundles the README and LICENSE, and `checksums.txt` covers them all.
+
+### Build from source
 
 ```bash
 go build -o proxy-port .
