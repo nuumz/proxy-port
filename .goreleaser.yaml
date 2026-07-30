@@ -1,0 +1,83 @@
+# GoReleaser configuration — builds cross-platform binaries and publishes them
+# to a GitHub Release on every pushed semver tag (see .github/workflows/release.yml).
+# https://goreleaser.com
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: proxy-port
+    main: .
+    binary: proxy-port
+    env:
+      - CGO_ENABLED=0 # static binary, matching the Makefile
+    flags:
+      - -trimpath
+    ldflags:
+      # Strip debug info (-s -w) and inject build metadata into main.*.
+      - -s -w
+      - -X main.version={{ .Version }}
+      - -X main.commit={{ .ShortCommit }}
+      - -X main.date={{ .Date }}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    # Windows on arm64 is uncommon for a server-side forwarder; drop it to keep
+    # the release matrix lean. (splice/reuseport paths are Linux-only anyway and
+    # already build-tagged to degrade elsewhere.)
+    ignore:
+      - goos: windows
+        goarch: arm64
+
+archives:
+  - id: proxy-port
+    formats: [tar.gz]
+    # Windows users expect .zip.
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+    files:
+      - README.md
+      # Add LICENSE here once the repository has one.
+
+checksum:
+  name_template: "checksums.txt"
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  sort: asc
+  use: github
+  filters:
+    # Keep the generated notes focused on user-facing changes.
+    exclude:
+      - "^test:"
+      - "^chore:"
+      - "^docs:"
+      - "Merge pull request"
+      - "Merge branch"
+  groups:
+    - title: Features
+      regexp: '^feat'
+      order: 0
+    - title: Bug fixes
+      regexp: '^fix'
+      order: 1
+    - title: Performance
+      regexp: '^perf'
+      order: 2
+    - title: Others
+      order: 999
+
+release:
+  draft: false
+  prerelease: auto # v0.x.y / -rc tags are marked pre-release automatically
