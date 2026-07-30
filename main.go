@@ -14,6 +14,14 @@ import (
 	"github.com/nuumz/proxy-port/internal/forward"
 )
 
+// Build metadata, overridden at release time via -ldflags "-X main.version=...".
+// Defaults describe a plain `go build` / `go install` from source.
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
+
 // ruleFlags collects repeated -L specifications from the command line.
 type ruleFlags []string
 
@@ -29,6 +37,12 @@ func main() {
 	// Subcommand: `proxy-port init [path]` writes a starter config and exits.
 	if len(os.Args) > 1 && os.Args[1] == "init" {
 		runInit(os.Args[2:])
+		return
+	}
+	// `proxy-port version` prints build metadata and exits (also available as
+	// the -version flag below; the bare subcommand mirrors `init`).
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "-version" || os.Args[1] == "--version") {
+		printVersion()
 		return
 	}
 
@@ -160,6 +174,11 @@ func runInit(args []string) {
 	fmt.Println("edit it, then run: proxy-port -c " + path)
 }
 
+// printVersion writes the build metadata injected at release time.
+func printVersion() {
+	fmt.Printf("proxy-port %s (commit %s, built %s)\n", version, commit, date)
+}
+
 func usage() {
 	out := flag.CommandLine.Output()
 	fmt.Fprintf(out, `proxy-port — simple, fast TCP/UDP port forwarder
@@ -167,6 +186,7 @@ func usage() {
 Usage:
   proxy-port [-c config.yaml] [-L LISTEN=REMOTE ...] [-v]
   proxy-port init [path]        write a starter config (the "remembered" config)
+  proxy-port version            print build version and exit
 
 Config is loaded from -c, else ./proxy-port.yaml, else
 $XDG_CONFIG_HOME/proxy-port/config.yaml, else ~/.config/proxy-port/config.yaml.
