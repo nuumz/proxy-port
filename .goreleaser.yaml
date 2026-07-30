@@ -81,10 +81,14 @@ nfpms:
 # GITHUB_TOKEN cannot push to a *different* repository.
 homebrew_casks:
   - name: proxy-port
+    # Skip the cask entirely when no tap token is configured, so a release never
+    # fails just because the Homebrew tap isn't set up yet. envOrDefault keeps
+    # the template from erroring when the var is unset (local snapshot builds).
+    skip_upload: '{{ if envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}false{{ else }}true{{ end }}'
     repository:
       owner: nuumz
       name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+      token: '{{ envOrDefault "HOMEBREW_TAP_GITHUB_TOKEN" "" }}'
     homepage: https://github.com/nuumz/proxy-port
     description: Single-binary, high-throughput TCP/UDP port forwarder
     # Strip the quarantine attribute so the unsigned binary runs without a
