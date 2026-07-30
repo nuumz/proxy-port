@@ -2,7 +2,7 @@
 
 [![Release](https://img.shields.io/github/v/release/nuumz/proxy-port?sort=semver)](https://github.com/nuumz/proxy-port/releases/latest)
 [![Go Reference](https://pkg.go.dev/badge/github.com/nuumz/proxy-port.svg)](https://pkg.go.dev/github.com/nuumz/proxy-port)
-[![Go Report Card](https://goreportcard.com/badge/github.com/nuumz/proxy-port)](https://goreportcard.com/report/github.com/nuumz/proxy-port)
+[![Go](https://img.shields.io/github/go-mod/go-version/nuumz/proxy-port)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A single-binary, high-throughput **TCP/UDP port forwarder** with load balancing.
