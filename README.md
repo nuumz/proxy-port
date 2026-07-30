@@ -1,5 +1,6 @@
 # proxy-port
 
+[![CI](https://github.com/nuumz/proxy-port/actions/workflows/ci.yml/badge.svg)](https://github.com/nuumz/proxy-port/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/nuumz/proxy-port?sort=semver)](https://github.com/nuumz/proxy-port/releases/latest)
 [![Go Reference](https://pkg.go.dev/badge/github.com/nuumz/proxy-port.svg)](https://pkg.go.dev/github.com/nuumz/proxy-port)
 [![Go](https://img.shields.io/github/go-mod/go-version/nuumz/proxy-port)](go.mod)

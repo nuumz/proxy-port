@@ -1,0 +1,103 @@
+name: ci
+
+# Gate every push and pull request on the same checks the project asks
+# contributors to run locally: gofmt, vet, tests, and the race detector.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per ref; a new push supersedes an in-flight run for the same branch.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./...
+
+      # The engine's correctness is almost entirely in its concurrency, so the
+      # race detector runs on every change rather than on demand.
+      - name: Test (race detector)
+        run: go test ./... -race
+
+      # Allocation counts are load-bearing: the TCP relay must stay on the
+      # splice fast path (payload never enters userspace) and upstream selection
+      # must stay allocation-free. Assert it rather than just printing it — a
+      # change that starts allocating on these paths fails the build.
+      #
+      # A fixed iteration count keeps this quick; too few iterations and the
+      # harness's own setup cost would be amortised over so few ops that it
+      # rounds up into the per-op figures.
+      - name: Allocation regression check
+        run: |
+          go test -run '^$' -bench 'BenchmarkForwardTCP|BenchmarkPoolPick' \
+            -benchtime=2000x -benchmem ./internal/forward/ | tee bench.txt
+          awk '/allocs\/op/ {
+                 for (i = 1; i <= NF; i++)
+                   if ($i == "allocs/op" && $(i-1) + 0 != 0) {
+                     print "ALLOCATION REGRESSION: " $0 > "/dev/stderr"; bad = 1
+                   }
+               }
+               END { exit bad ? 1 : 0 }' bench.txt
+
+      # Informational: UDP intentionally allocates a small, constant amount.
+      - name: UDP benchmark (informational)
+        run: go test -run '^$' -bench BenchmarkForwardUDP -benchtime=2000x -benchmem ./internal/forward/
+
+  build-matrix:
+    # Cross-compile the targets the release publishes, so a platform-specific
+    # break (the build-tagged listener files) is caught before tagging.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+          cache: true
+      - name: Build ${{ matrix.goos }}/${{ matrix.goarch }}
+        env:
+          CGO_ENABLED: 0
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: go build ./...
