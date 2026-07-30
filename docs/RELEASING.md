@@ -33,22 +33,23 @@ $ proxy-port version
 proxy-port 0.2.0 (commit 1a2b3c4, built 2026-07-30T11:22:53Z)
 ```
 
-## What is automated vs. what needs setup
+## Publishing channels
 
-| Channel | Status | Needs |
+| Channel | Status | Depends on |
 |---|---|---|
 | Binaries + checksums | **on** | nothing |
 | `.deb` / `.rpm` / `.apk` on the release | **on** | nothing |
-| Homebrew cask (`brew install`) | **off** — skipped silently | tap repo + `HOMEBREW_TAP_GITHUB_TOKEN` |
-| APT repository (`apt install`) | **off** — job skipped | GPG key + `APT_ENABLED` + Pages |
+| Homebrew cask (`brew install`) | **on** | `nuumz/homebrew-tap` + `HOMEBREW_TAP_GITHUB_TOKEN` |
+| APT repository (`apt install`) | **on** | GPG key + `APT_ENABLED` + Pages |
 
-The two "off" channels are configured in the repo but self-skip until their
-credentials exist, so they can never break a release. Enable them with the
-sections below whenever you are ready.
+The Homebrew and APT channels degrade instead of failing: if their credentials
+are ever removed or a token expires, those steps skip and the release still
+publishes its binaries and packages. The sections below document how they were
+set up, which is also what you need for rotating a token or key.
 
 ---
 
-## Enabling Homebrew
+## Homebrew (setup / token rotation)
 
 Publishing a cask means writing to a *different* repository, which the workflow's
 built-in `GITHUB_TOKEN` cannot do — hence a personal access token.
@@ -89,7 +90,7 @@ brew install nuumz/tap/proxy-port
 
 ---
 
-## Enabling the APT repository
+## APT repository (setup / key rotation)
 
 [`.github/workflows/apt.yml`](../.github/workflows/apt.yml) turns the `.deb`
 assets of a release into a GPG-signed flat APT repo served from GitHub Pages, so
@@ -151,7 +152,6 @@ sudo apt-get update
 sudo apt-get install proxy-port
 ```
 
-Remember to update the README's install section once these channels are live.
 
 ---
 
@@ -192,15 +192,22 @@ expose GoReleaser's extra template functions — only `.Env`. Use
 ### `422 Validation Failed ... ReleaseAsset ... already_exists`
 
 You re-ran a release for a tag whose assets were already uploaded. The config
-sets `release.mode: replace`, so re-runs now overwrite instead of erroring. If
-you see this on an old run, just re-run it with the current `main` config.
+sets `release.replace_existing_artifacts: true`, so on a 422 GoReleaser deletes
+the existing asset and retries instead of aborting. Note `release.mode` governs
+the release *notes*, not the assets — setting it does not help here. A re-run
+uses the config **at the tag**, so an old tag predating this setting will still
+fail; tag a new version instead.
 
 ### The release ran but a channel is missing
 
 Check which step was skipped in the run log:
 
-- *homebrew cask ... skipped* → token not configured (expected until you enable it)
-- *apt-repo job skipped* → `APT_ENABLED` not `true`, or `GPG_PRIVATE_KEY` unset
+- *homebrew cask ... pipe skipped* → `HOMEBREW_TAP_GITHUB_TOKEN` is empty or
+  missing. The workflow log lists it under `env:` — a configured secret shows as
+  `***`, an unset one shows as blank.
+- *no apt-repo run at all* → it chains off the release workflow via
+  `workflow_run`, so it only starts after a **successful** release run, and only
+  when `APT_ENABLED` is `true`.
 
 Both are non-fatal by design; the binaries and Linux packages publish regardless.
 

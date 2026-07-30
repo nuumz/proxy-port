@@ -55,20 +55,28 @@ jobs:
       - name: Resolve release tag
         id: tag
         env:
+          # Everything interpolated from the event goes through the environment,
+          # never straight into the script: `${{ }}` is substituted before the
+          # shell runs, so a ref containing shell metacharacters would execute
+          # as code.
+          EVENT_NAME: ${{ github.event_name }}
           # For workflow_run the triggering ref is the tag the release built
           # from, exposed as head_branch.
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             tag="$INPUT_TAG"
           else
             tag="$RUN_TAG"
           fi
-          case "$tag" in
-            v*) ;;
-            *) echo "not a release tag: '$tag' — nothing to publish" >&2; exit 1 ;;
-          esac
+          # Allow-list the shape of a release tag. A prefix check is not enough:
+          # "v; rm -rf /" also starts with v, and this value is passed on to
+          # later steps.
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)?$'; then
+            echo "refusing to publish: '$tag' is not a semver release tag" >&2
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "publishing APT repo for $tag"
 
@@ -98,10 +106,12 @@ jobs:
         if: steps.guard.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          REPO: ${{ github.repository }}
         run: |
           mkdir -p repo/pool/main
-          gh release download "${{ steps.tag.outputs.tag }}" \
-            --repo "${{ github.repository }}" \
+          gh release download "$TAG" \
+            --repo "$REPO" \
             --pattern '*.deb' \
             --dir repo/pool/main
           ls -l repo/pool/main
