@@ -178,6 +178,14 @@ config skips the cask when the token is empty, so this only appears if the token
 is *set but invalid* — regenerate it (see above). Older runs failed the whole
 release on this; that is fixed.
 
+### `function "envOrDefault" not defined` on the cask step
+
+Repository tokens are resolved by a restricted template evaluator that does not
+expose GoReleaser's extra template functions — only `.Env`. Use
+`token: "{{ .Env.SOME_TOKEN }}"` there. GoReleaser's richer helpers
+(`envOrDefault`, `isEnvSet`, …) are fine in ordinary fields such as
+`skip_upload`, which is why this only surfaces once the cask actually publishes.
+
 ### `422 Validation Failed ... ReleaseAsset ... already_exists`
 
 You re-ran a release for a tag whose assets were already uploaded. The config
