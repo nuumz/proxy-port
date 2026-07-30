@@ -135,7 +135,10 @@ is a no-op unless `APT_ENABLED` is `true` *and* `GPG_PRIVATE_KEY` is present.
 
 ### 4. Publish
 
-The job runs automatically when a release is published. To (re)publish an
+The job runs automatically once the release workflow finishes successfully (it
+chains off that run, not off the `release: published` event — GitHub does not
+start workflows from events raised by the built-in `GITHUB_TOKEN`, which is what
+GoReleaser publishes the release with). To (re)publish an
 existing release — e.g. the first time you enable this — use
 **Actions → apt-repo → Run workflow** and pass a tag that has `.deb` assets.
 

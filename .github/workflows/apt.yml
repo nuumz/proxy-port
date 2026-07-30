@@ -15,8 +15,15 @@ name: apt-repo
 # .deb assets are unaffected).
 
 on:
-  release:
-    types: [published]
+  # Chained off the release workflow rather than the `release: published` event:
+  # GoReleaser creates the release with the built-in GITHUB_TOKEN, and GitHub
+  # deliberately does not start workflow runs from events raised by that token
+  # (loop protection). A `release` trigger here would therefore never fire —
+  # workflow_run does, because the release workflow itself was started by a
+  # human-pushed tag.
+  workflow_run:
+    workflows: ["release"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       tag:
@@ -35,20 +42,35 @@ concurrency:
 jobs:
   build-apt:
     runs-on: ubuntu-latest
-    # Skip cleanly when no signing key is configured.
-    if: ${{ github.event_name == 'workflow_dispatch' || vars.APT_ENABLED == 'true' }}
+    # Manual runs always proceed; automatic ones need APT_ENABLED and a release
+    # workflow that actually succeeded (a failed release may have uploaded only
+    # some assets).
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (vars.APT_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success') }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Resolve release tag
         id: tag
+        env:
+          # For workflow_run the triggering ref is the tag the release built
+          # from, exposed as head_branch.
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          if [ "${{ github.event_name }}" = "release" ]; then
-            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
           else
-            echo "tag=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
+            tag="$RUN_TAG"
           fi
+          case "$tag" in
+            v*) ;;
+            *) echo "not a release tag: '$tag' — nothing to publish" >&2; exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publishing APT repo for $tag"
 
       - name: Check signing key present
         id: guard
